@@ -1,0 +1,10 @@
+{
+  "name": "tll-c9-eclipse-reflex-arena",
+  "version": "1.0.0",
+  "description": "60-Second Cloud9 Esports Booth Reflex, 0.1s Parry & 0.2s Iaido Dodge-Cancel Mini-Game built with JetBrains WebStorm & JetBrains Air",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test test/reflex-engine.test.mjs"
+  }
+}

@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>C9 Eclipse Reflex Arena — 60s Esports Booth Parry &amp; Iaido Mini-Game</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans select-none">
+  <main class="max-w-6xl mx-auto px-4 py-6 space-y-5">
+    <header class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 border-b border-cyan-500/30 pb-4">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="px-3 py-1 rounded-full text-xs font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-400/40">CLOUD9 x JETBRAINS · CATEGORY 3: EVENT MINI GAME</span>
+          <span class="px-3 py-1 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-400/40">BUILT WITH WEBSTORM + JETBRAINS AIR</span>
+        </div>
+        <h1 class="text-2xl md:text-3xl font-extrabold mt-2 tracking-tight">C9 Eclipse Reflex Arena: 60s Booth Parry &amp; Iaido Challenge</h1>
+        <p class="text-sm text-slate-400">Deflect lethal boss strikes inside a 95ms Perfect Parry window, chain 200ms Iaido Dodge-Cancels, and benchmark your reflex latency against Pro Esports Roster tiers.</p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <a href="./workflow-story.html" class="px-4 py-2.5 rounded-xl bg-amber-400 text-slate-950 font-bold text-sm hover:bg-amber-300 transition">AI Workflow Story (Bonus Prize) ↗</a>
+        <a href="https://github.com/aljjang95/tll-c9-eclipse-reflex-arena" target="_blank" class="px-4 py-2.5 rounded-xl bg-slate-800 border border-slate-700 font-semibold text-sm hover:bg-slate-700 transition">GitHub (.idea / .air / MIT) ↗</a>
+      </div>
+    </header>
+
+    <section class="grid lg:grid-cols-3 gap-5">
+      <div class="lg:col-span-2 bg-slate-900 border border-cyan-500/30 rounded-2xl p-4 space-y-4 shadow-2xl">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <label class="text-xs font-bold text-slate-400 uppercase">GRID Match Tempo:</label>
+            <select id="presetSel" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm font-semibold text-cyan-300">
+              <option value="val_rush">VALORANT Site-Execute Tempo (1.15x)</option>
+              <option value="lol_baron">LoL Fearless Baron Teamfight (1.28x)</option>
+              <option value="c9_finals">Cloud9 Booth Finals Blitz (1.45x)</option>
+            </select>
+          </div>
+          <div class="flex gap-2">
+            <button id="btnStart" class="px-4 py-2 rounded-xl bg-cyan-400 text-slate-950 font-extrabold text-sm hover:bg-cyan-300 transition">▶ Start 60s Booth Run</button>
+            <button id="btnAutoDemo" class="px-4 py-2 rounded-xl bg-indigo-500/30 border border-indigo-400/50 text-indigo-200 font-bold text-sm hover:bg-indigo-500/50 transition">🤖 AI Pro Bot Demo</button>
+          </div>
+        </div>
+
+        <div class="relative rounded-xl overflow-hidden border border-slate-800 bg-slate-950">
+          <canvas id="arenaCanvas" width="880" height="440" class="w-full h-auto block"></canvas>
+        </div>
+
+        <div class="grid grid-cols-3 gap-3">
+          <button id="btnParry" class="py-4 rounded-xl bg-cyan-500/20 border-2 border-cyan-400 text-cyan-200 font-extrabold text-base active:scale-95 transition">🛡️ PARRY [SPACE / F]<span class="block text-xs font-normal text-cyan-300/80">&lt;95ms Perfect Deflect</span></button>
+          <button id="btnSlash" class="py-4 rounded-xl bg-amber-500/20 border-2 border-amber-400 text-amber-200 font-extrabold text-base active:scale-95 transition">⚔️ IAIDO SLASH [J]<span class="block text-xs font-normal text-amber-300/80">Triple Combo Strike</span></button>
+          <button id="btnDodge" class="py-4 rounded-xl bg-emerald-500/20 border-2 border-emerald-400 text-emerald-200 font-extrabold text-base active:scale-95 transition">⚡ DODGE-CANCEL [SHIFT]<span class="block text-xs font-normal text-emerald-300/80">200ms I-Frame Counter</span></button>
+        </div>
+      </div>
+
+      <aside class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-4">
+        <div>
+          <h2 class="text-sm font-bold uppercase tracking-wider text-cyan-300">Live Esports Reflex Telemetry</h2>
+          <div class="grid grid-cols-2 gap-2.5 mt-3">
+            <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+              <span class="text-xs text-slate-400">Avg Reaction</span>
+              <p id="statLatency" class="text-2xl font-extrabold text-cyan-300">-- ms</p>
+            </div>
+            <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+              <span class="text-xs text-slate-400">Roster Benchmark</span>
+              <p id="statTier" class="text-sm font-extrabold text-amber-300 mt-1">READY</p>
+            </div>
+            <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+              <span class="text-xs text-slate-400">Perfect Parries</span>
+              <p id="statParries" class="text-2xl font-extrabold text-emerald-300">0</p>
+            </div>
+            <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+              <span class="text-xs text-slate-400">Eclipse Executions</span>
+              <p id="statExec" class="text-2xl font-extrabold text-purple-300">0</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="border-t border-slate-800 pt-3">
+          <h3 class="text-sm font-bold uppercase tracking-wider text-amber-300">Cloud9 Booth Kiosk Leaderboard</h3>
+          <ul id="leaderboardList" class="mt-2 space-y-1.5 text-xs"></ul>
+        </div>
+
+        <div class="border-t border-slate-800 pt-3 text-xs text-slate-400 space-y-1">
+          <p class="font-semibold text-slate-300">Engine Heritage &amp; Full 3D Builds:</p>
+          <p>• <a href="https://eclipse.tllhouse.com/" target="_blank" class="text-cyan-300 underline">Eclipse Edge 3D Parry Engine</a></p>
+          <p>• <a href="https://blade.tllhouse.com/" target="_blank" class="text-amber-300 underline">Blade Surge 0.2s Iaido Engine</a></p>
+        </div>
+      </aside>
+    </section>
+  </main>
+
+  <script type="module">
+    import { createBoothSession, evaluateParry, triggerIaidoDodgeCancel, classifyEsportsReflexTier } from "./src/reflex-engine.mjs";
+
+    const canvas = document.getElementById("arenaCanvas");
+    const ctx = canvas.getContext("2d");
+    let session = createBoothSession("val_rush");
+    let running = false;
+    let autoBot = false;
+    let lastTs = performance.now();
+    let nextStrikeAt = 0;
+    let strikeSpawnedAt = 0;
+    let strikeResolved = false;
+    let strikeType = "PARRY"; // PARRY or UNBLOCKABLE_DODGE
+    let bannerText = "PRESS START FOR 60s CLOUD9 BOOTH CHALLENGE";
+    let bannerColor = "#38bdf8";
+    let flashAlpha = 0;
+    let slashFx = 0;
+
+    const defaultBoard = [
+      { name: "C9_OXY_SIM", score: 28450, ms: 84, tier: "C9_PRO_ROSTER" },
+      { name: "C9_BLABER_SIM", score: 24900, ms: 96, tier: "C9_PRO_ROSTER" },
+      { name: "JETBRAINS_AIR", score: 21200, ms: 112, tier: "C9_PRO_ROSTER" },
+      { name: "SEOUL_CHALLENGER", score: 17600, ms: 134, tier: "CHALLENGER" }
+    ];
+
+    function loadBoard() {
+      try {
+        const raw = JSON.parse(localStorage.getItem("c9_eclipse_booth_lb") || "null");
+        return Array.isArray(raw) && raw.length ? raw : defaultBoard;
+      } catch { return defaultBoard; }
+    }
+    function renderBoard() {
+      const lb = loadBoard().slice(0, 6);
+      document.getElementById("leaderboardList").innerHTML = lb.map((r, i) =>
+        `<li class="flex justify-between items-center bg-slate-950 px-3 py-1.5 rounded-lg border border-slate-800">
+          <span><strong class="text-cyan-300">#${i+1}</strong> ${r.name}</span>
+          <span class="text-slate-300 font-mono">${r.score.toLocaleString()} pts · <em class="text-emerald-300">${r.ms}ms</em></span>
+        </li>`
+      ).join("");
+    }
+    renderBoard();
+
+    function beep(freq = 520, dur = 0.07, type = "triangle") {
+      try {
+        const ac = window._c9ac || (window._c9ac = new (window.AudioContext || window.webkitAudioContext)());
+        const o = ac.createOscillator();
+        const g = ac.createGain();
+        o.type = type; o.frequency.value = freq;
+        g.gain.setValueAtTime(0.11, ac.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + dur);
+        o.connect(g); g.connect(ac.destination);
+        o.start(); o.stop(ac.currentTime + dur);
+      } catch {}
+    }
+
+    function scheduleNextStrike(now) {
+      strikeSpawnedAt = now;
+      nextStrikeAt = now + session.preset.intervalMs;
+      strikeResolved = false;
+      strikeType = Math.random() < 0.28 ? "DODGE" : "PARRY";
+    }
+
+    function startRun(isBot = false) {
+      const presetId = document.getElementById("presetSel").value;
+      session = createBoothSession(presetId);
+      running = true;
+      autoBot = isBot;
+      lastTs = performance.now();
+      scheduleNextStrike(lastTs);
+      bannerText = isBot ? "AI PRO BOT DEMO ACTIVE (72ms TARGET)" : "LOCK IN! PARRY CYAN RINGS · DODGE CRIMSON RINGS!";
+      bannerColor = "#38bdf8";
+      updateTelemetry();
+    }
+
+    function updateTelemetry() {
+      const prof = classifyEsportsReflexTier(session);
+      document.getElementById("statLatency").textContent = prof.avgLatencyMs !== null ? `${prof.avgLatencyMs} ms` : "-- ms";
+      document.getElementById("statTier").textContent = prof.tier;
+      document.getElementById("statParries").textContent = String(session.perfectParries);
+      document.getElementById("statExec").textContent = String(session.executions);
+    }
+
+    function onParry() {
+      if (!running || strikeResolved) return;
+      const now = performance.now();
+      const delta = now - nextStrikeAt;
+      if (Math.abs(delta) > 420) return;
+      strikeResolved = true;
+      const res = evaluateParry(session, delta);
+      if (res.outcome === "PERFECT_PARRY") {
+        bannerText = res.triggeredExecution
+          ? `💥 ECLIPSE EXECUTION! (${Math.round(res.absDeltaMs)}ms · +${res.damage} DMG)`
+          : `⚡ PERFECT PARRY! ${Math.round(res.absDeltaMs)}ms · x${session.combo} COMBO`;
+        bannerColor = res.triggeredExecution ? "#c084fc" : "#34d399";
+        flashAlpha = 0.45;
+        beep(res.triggeredExecution ? 880 : 660, 0.11, "sine");
+      } else if (res.outcome === "GUARD_DEFLECT") {
+        bannerText = `🛡️ GUARD DEFLECT (${Math.round(res.absDeltaMs)}ms)`;
+        bannerColor = "#fbbf24";
+        beep(420, 0.08);
+      } else {
+        bannerText = `❌ EARLY/LATE PARRY (${Math.round(res.absDeltaMs)}ms)`;
+        bannerColor = "#f87171";
+        beep(160, 0.14, "sawtooth");
+      }
+      updateTelemetry();
+    }
+
+    function onSlash() {
+      if (!running) return;
+      slashFx = 1.0;
+      session.bossHp = Math.max(0, session.bossHp - 28);
+      session.score += 140;
+      if (session.bossHp === 0) {
+        session.bossPhase += 1;
+        session.bossHp = 1000 + (session.bossPhase - 1) * 250;
+      }
+      beep(540, 0.05, "square");
+      updateTelemetry();
+    }
+
+    function onDodge() {
+      if (!running || strikeResolved) return;
+      const now = performance.now();
+      const res = triggerIaidoDodgeCancel(session, now, nextStrikeAt);
+      if (res.evaded) {
+        strikeResolved = true;
+        slashFx = 1.0;
+        flashAlpha = 0.35;
+        bannerText = `⚡ 0.2s IAIDO DODGE-CANCEL COUNTER! (+${res.counterDamage} DMG)`;
+        bannerColor = "#38bdf8";
+        beep(740, 0.1, "triangle");
+        updateTelemetry();
+      }
+    }
+
+    document.getElementById("btnStart").onclick = () => startRun(false);
+    document.getElementById("btnAutoDemo").onclick = () => startRun(true);
+    document.getElementById("btnParry").onclick = onParry;
+    document.getElementById("btnSlash").onclick = onSlash;
+    document.getElementById("btnDodge").onclick = onDodge;
+    window.addEventListener("keydown", (e) => {
+      if (e.code === "Space" || e.code === "KeyF") { e.preventDefault(); running ? onParry() : startRun(false); }
+      if (e.code === "KeyJ") onSlash();
+      if (e.code === "ShiftLeft" || e.code === "ShiftRight") onDodge();
+    });
+
+    function loop(now) {
+      const dt = Math.min(50, now - lastTs);
+      lastTs = now;
+
+      if (running) {
+        session.timeRemainingMs = Math.max(0, session.timeRemainingMs - dt);
+        if (autoBot && !strikeResolved && Math.abs(nextStrikeAt - now) <= 68) {
+          strikeType === "DODGE" ? onDodge() : onParry();
+        }
+        if (!strikeResolved && now > nextStrikeAt + 185) {
+          strikeResolved = true;
+          session.hitsTaken += 1;
+          session.combo = 0;
+          bannerText = "⚠️ BOSS STRIKE CONNECTED — COMBO RESET!";
+          bannerColor = "#f87171";
+          beep(140, 0.12, "sawtooth");
+        }
+        if (now > nextStrikeAt + 260) {
+          scheduleNextStrike(now);
+        }
+        if (session.timeRemainingMs <= 0) {
+          running = false;
+          const prof = classifyEsportsReflexTier(session);
+          bannerText = `🏁 BOOTH RUN COMPLETE! ${session.score.toLocaleString()} PTS · ${prof.badge}`;
+          bannerColor = "#38bdf8";
+          if (!autoBot && prof.avgLatencyMs !== null) {
+            const lb = loadBoard();
+            lb.push({ name: "BOOTH_PLAYER", score: session.score, ms: prof.avgLatencyMs, tier: prof.tier });
+            lb.sort((a, b) => b.score - a.score);
+            localStorage.setItem("c9_eclipse_booth_lb", JSON.stringify(lb.slice(0, 10)));
+            renderBoard();
+          }
+        }
+      }
+
+      // Render 60fps Arena HUD
+      ctx.fillStyle = "#060b16";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Cyber grid floor
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.14)";
+      ctx.lineWidth = 1;
+      for (let x = 0; x < canvas.width; x += 44) {
+        ctx.beginPath(); ctx.moveTo(x, 290); ctx.lineTo(x + (x - 440) * 0.5, 440); ctx.stroke();
+      }
+
+      // Top HUD bars: Timer, Score, Boss HP, Break Gauge
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(24, 18, 832, 54);
+      ctx.fillStyle = "#38bdf8";
+      ctx.font = "bold 22px system-ui";
+      ctx.fillText(`⏱ ${(session.timeRemainingMs / 1000).toFixed(1)}s`, 42, 52);
+      ctx.fillStyle = "#fbbf24";
+      ctx.fillText(`SCORE: ${session.score.toLocaleString()}`, 190, 52);
+      ctx.fillStyle = "#34d399";
+      ctx.fillText(`COMBO: x${session.combo}`, 445, 52);
+      ctx.fillStyle = "#c084fc";
+      ctx.fillText(`PHASE ${session.bossPhase}`, 640, 52);
+
+      // Boss HP & Break bars
+      const maxHp = 1000 + (session.bossPhase - 1) * 250;
+      ctx.fillStyle = "#1e293b"; ctx.fillRect(220, 88, 440, 16);
+      ctx.fillStyle = "#ef4444"; ctx.fillRect(220, 88, 440 * (session.bossHp / maxHp), 16);
+      ctx.fillStyle = "#1e293b"; ctx.fillRect(220, 110, 440, 10);
+      ctx.fillStyle = "#c084fc"; ctx.fillRect(220, 110, 440 * Math.min(1, session.breakGauge / 100), 10);
+
+      // Boss Valkyrie Core & Contracting Telegraph Ring
+      const cx = 440, cy = 235;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, 46, 0, Math.PI * 2);
+      ctx.fillStyle = strikeType === "DODGE" ? "#7f1d1d" : "#0c4a6e";
+      ctx.fill();
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = strikeType === "DODGE" ? "#f87171" : "#38bdf8";
+      ctx.stroke();
+
+      if (running && !strikeResolved) {
+        const total = Math.max(200, nextStrikeAt - strikeSpawnedAt);
+        const prog = Math.max(0, (nextStrikeAt - now) / total);
+        const ringR = 46 + prog * 145;
+        ctx.beginPath();
+        ctx.arc(cx, cy, ringR, 0, Math.PI * 2);
+        ctx.lineWidth = prog < 0.14 ? 7 : 3;
+        ctx.strokeStyle = strikeType === "DODGE"
+          ? (prog < 0.16 ? "#ef4444" : "rgba(248,113,113,0.65)")
+          : (prog < 0.14 ? "#34d399" : "rgba(56,189,248,0.75)");
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      if (slashFx > 0) {
+        ctx.strokeStyle = `rgba(251, 191, 36, ${slashFx})`;
+        ctx.lineWidth = 6;
+        ctx.beginPath(); ctx.moveTo(270, 315); ctx.lineTo(610, 155); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(295, 165); ctx.lineTo(595, 310); ctx.stroke();
+        slashFx = Math.max(0, slashFx - 0.08);
+      }
+
+      if (flashAlpha > 0) {
+        ctx.fillStyle = `rgba(56, 189, 248, ${flashAlpha})`;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        flashAlpha = Math.max(0, flashAlpha - 0.04);
+      }
+
+      // Status Banner
+      ctx.fillStyle = bannerColor;
+      ctx.font = "bold 18px system-ui";
+      ctx.textAlign = "center";
+      ctx.fillText(bannerText, cx, 405);
+      ctx.textAlign = "left";
+
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+    // Start AI Bot showcase automatically on first load so judges immediately see live 60fps action!
+    setTimeout(() => startRun(true), 600);
+  </script>
+</body>
+</html>
