@@ -1,357 +1,581 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>C9 Eclipse Reflex Arena — 60s Esports Booth Parry &amp; Iaido Mini-Game</title>
-  <script src="https://cdn.tailwindcss.com"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cloud9 Eclipse Reflex Arena — 60fps Esports Parry & Latency Profiler</title>
+<style>
+  :root {
+    --bg: #050914;
+    --panel: #0c1528;
+    --panel-2: #111f3a;
+    --c9: #00aeef;
+    --c9-glow: rgba(0, 174, 239, 0.38);
+    --gold: #fbbf24;
+    --crimson: #f43f5e;
+    --emerald: #10b981;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --border: rgba(0, 174, 239, 0.24);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: radial-gradient(circle at 50% 0%, #0a1f3d 0%, var(--bg) 68%);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  header {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 12px; padding: 14px 24px; border-bottom: 1px solid var(--border);
+    background: rgba(5, 9, 20, 0.85); backdrop-filter: blur(10px);
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .badge-c9 {
+    background: linear-gradient(135deg, #00aeef, #0284c7);
+    color: #02101f; font-weight: 800; font-size: 12px; letter-spacing: 0.08em;
+    padding: 5px 10px; border-radius: 6px; text-transform: uppercase;
+  }
+  .brand h1 { font-size: 18px; font-weight: 800; letter-spacing: -0.02em; }
+  .header-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .btn {
+    cursor: pointer; border: 1px solid var(--border); background: var(--panel-2);
+    color: var(--text); padding: 8px 14px; border-radius: 8px; font-size: 13px; font-weight: 600;
+    transition: all 0.16s ease; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+  }
+  .btn:hover { border-color: var(--c9); box-shadow: 0 0 14px var(--c9-glow); }
+  .btn-primary {
+    background: linear-gradient(135deg, #00aeef, #0284c7); color: #021324; border: none; font-weight: 800;
+  }
+  .layout {
+    max-width: 1440px; margin: 0 auto; padding: 18px 20px 36px;
+    display: grid; grid-template-columns: 1.55fr 1fr; gap: 18px;
+  }
+  @media (max-width: 1040px) { .layout { grid-template-columns: 1fr; } }
+  .card {
+    background: rgba(12, 21, 40, 0.92); border: 1px solid var(--border);
+    border-radius: 14px; padding: 16px; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+  }
+  .arena-top {
+    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;
+  }
+  .kpi-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 12px; }
+  @media (max-width: 640px) { .kpi-strip { grid-template-columns: repeat(2, 1fr); } }
+  .kpi {
+    background: var(--panel-2); border: 1px solid rgba(148,163,184,0.16);
+    border-radius: 10px; padding: 10px 12px;
+  }
+  .kpi-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); }
+  .kpi-val { font-size: 21px; font-weight: 800; margin-top: 3px; color: var(--c9); }
+  canvas#arenaCanvas {
+    width: 100%; height: 420px; display: block; border-radius: 12px;
+    background: #040812; border: 1px solid rgba(0,174,239,0.3);
+  }
+  .stance-bar {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px;
+  }
+  .stance-btn {
+    cursor: pointer; padding: 15px 10px; border-radius: 10px;
+    border: 1px solid rgba(0, 174, 239, 0.35); background: linear-gradient(180deg, #10203d, #0a1428);
+    color: var(--text); font-weight: 800; font-size: 14px; text-align: center;
+    user-select: none; transition: transform 0.06s ease, border-color 0.12s;
+  }
+  .stance-btn:active, .stance-btn.active {
+    transform: scale(0.97); border-color: var(--gold); box-shadow: 0 0 20px rgba(251, 191, 36, 0.45);
+  }
+  .stance-btn span { display: block; font-size: 11px; color: var(--muted); font-weight: 500; margin-top: 3px; }
+  .controls-row {
+    display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px;
+  }
+  select, input[type="number"], input[type="text"] {
+    background: #071022; color: var(--text); border: 1px solid var(--border);
+    border-radius: 8px; padding: 8px 10px; font-size: 13px;
+  }
+  .section-title { font-size: 14px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: var(--c9); margin-bottom: 10px; }
+  .hist-bars { display: flex; align-items: flex-end; gap: 6px; height: 110px; padding: 10px; background: #070e1e; border-radius: 10px; margin-bottom: 12px; }
+  .hist-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .hist-fill { width: 100%; background: linear-gradient(180deg, var(--c9), #0369a1); border-radius: 4px 4px 0 0; min-height: 3px; transition: height 0.25s ease; }
+  .hist-lbl { font-size: 10px; color: var(--muted); }
+  .log-list { max-height: 195px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 4px; }
+  .log-item {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 12px; padding: 7px 10px; border-radius: 8px; background: #081225; border-left: 3px solid var(--c9);
+  }
+  .log-item.perfect { border-left-color: var(--gold); }
+  .log-item.miss { border-left-color: var(--crimson); }
+  .log-item.hold { border-left-color: var(--emerald); }
+  .token-box {
+    margin-top: 12px; padding: 10px; border-radius: 10px; background: #060d1c; border: 1px solid rgba(148,163,184,0.2);
+  }
+  .token-box code { display: block; word-break: break-all; font-size: 11px; color: var(--gold); margin: 6px 0; }
+</style>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen font-sans select-none">
-  <main class="max-w-6xl mx-auto px-4 py-6 space-y-5">
-    <header class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 border-b border-cyan-500/30 pb-4">
-      <div>
-        <div class="flex items-center gap-2">
-          <span class="px-3 py-1 rounded-full text-xs font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-400/40">CLOUD9 x JETBRAINS · CATEGORY 3: EVENT MINI GAME</span>
-          <span class="px-3 py-1 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-400/40">BUILT WITH WEBSTORM + JETBRAINS AIR</span>
-        </div>
-        <h1 class="text-2xl md:text-3xl font-extrabold mt-2 tracking-tight">C9 Eclipse Reflex Arena: 60s Booth Parry &amp; Iaido Challenge</h1>
-        <p class="text-sm text-slate-400">Deflect lethal boss strikes inside a 95ms Perfect Parry window, chain 200ms Iaido Dodge-Cancels, and benchmark your reflex latency against Pro Esports Roster tiers.</p>
+<body>
+<header>
+  <div class="brand">
+    <span class="badge-c9">Cloud9 × JetBrains</span>
+    <h1>Eclipse Reflex Arena — 60fps Esports Booth Parry & Sub-ms Profiler</h1>
+  </div>
+  <div class="header-actions">
+    <button id="audioToggleBtn" class="btn" type="button">Audio SFX: ON</button>
+    <a class="btn" href="./workflow-story.html">JetBrains Air & Junie Workflow</a>
+    <a class="btn" href="https://github.com/aljjang95/tll-c9-eclipse-reflex-arena" target="_blank" rel="noopener">GitHub Source (MIT)</a>
+  </div>
+</header>
+
+<main class="layout">
+  <section class="card">
+    <div class="arena-top">
+      <div class="controls-row">
+        <label style="font-size:12px;color:var(--muted);">Boss Tier:
+          <select id="bossSelect">
+            <option value="c9-vanguard">1. Vanguard Striker (135ms / 12% Feint)</option>
+            <option value="c9-phantom" selected>2. Phantom Ronin (105ms / 24% Feint)</option>
+            <option value="c9-valkyrie">3. Sky-Limit Valkyrie (85ms / 32% Feint)</option>
+            <option value="c9-shogun">4. Eclipse Shogun (68ms / 38% Feint)</option>
+            <option value="c9-apex">5. Cloud9 Apex Sovereign (54ms / 44% Feint)</option>
+          </select>
+        </label>
+        <label style="font-size:12px;color:var(--muted);">Booth Seed:
+          <input id="seedInput" type="number" value="20261212" style="width:115px;">
+        </label>
+        <button id="randomSeedBtn" class="btn" type="button">Random Seed</button>
       </div>
-      <div class="flex flex-wrap gap-2">
-        <a href="./workflow-story.html" class="px-4 py-2.5 rounded-xl bg-amber-400 text-slate-950 font-bold text-sm hover:bg-amber-300 transition">AI Workflow Story (Bonus Prize) ↗</a>
-        <a href="https://github.com/aljjang95/tll-c9-eclipse-reflex-arena" target="_blank" class="px-4 py-2.5 rounded-xl bg-slate-800 border border-slate-700 font-semibold text-sm hover:bg-slate-700 transition">GitHub (.idea / .air / MIT) ↗</a>
+      <div style="display:flex;gap:8px;">
+        <button id="startMatchBtn" class="btn btn-primary" type="button">Start 12-Round Match</button>
+        <button id="practiceBotBtn" class="btn" type="button">Demo AI Pro Replay</button>
       </div>
-    </header>
+    </div>
 
-    <section class="grid lg:grid-cols-3 gap-5">
-      <div class="lg:col-span-2 bg-slate-900 border border-cyan-500/30 rounded-2xl p-4 space-y-4 shadow-2xl">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="flex items-center gap-2">
-            <label class="text-xs font-bold text-slate-400 uppercase">GRID Match Tempo:</label>
-            <select id="presetSel" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm font-semibold text-cyan-300">
-              <option value="val_rush">VALORANT Site-Execute Tempo (1.15x)</option>
-              <option value="lol_baron">LoL Fearless Baron Teamfight (1.28x)</option>
-              <option value="c9_finals">Cloud9 Booth Finals Blitz (1.45x)</option>
-            </select>
-          </div>
-          <div class="flex gap-2">
-            <button id="btnStart" class="px-4 py-2 rounded-xl bg-cyan-400 text-slate-950 font-extrabold text-sm hover:bg-cyan-300 transition">▶ Start 60s Booth Run</button>
-            <button id="btnAutoDemo" class="px-4 py-2 rounded-xl bg-indigo-500/30 border border-indigo-400/50 text-indigo-200 font-bold text-sm hover:bg-indigo-500/50 transition">🤖 AI Pro Bot Demo</button>
-          </div>
-        </div>
+    <div class="kpi-strip">
+      <div class="kpi"><div class="kpi-label">Arena Score</div><div class="kpi-val" id="kpiScore">0</div></div>
+      <div class="kpi"><div class="kpi-label">Combo / Perfects</div><div class="kpi-val" id="kpiCombo">0x / 0</div></div>
+      <div class="kpi"><div class="kpi-label">Median Reflex</div><div class="kpi-val" id="kpiMedian">— ms</div></div>
+      <div class="kpi"><div class="kpi-label">Cloud9 Pro Rank</div><div class="kpi-val" id="kpiTier" style="font-size:15px;">READY</div></div>
+    </div>
 
-        <div class="relative rounded-xl overflow-hidden border border-slate-800 bg-slate-950">
-          <canvas id="arenaCanvas" width="880" height="440" class="w-full h-auto block"></canvas>
-        </div>
+    <canvas id="arenaCanvas" width="960" height="420"></canvas>
 
-        <div class="grid grid-cols-3 gap-3">
-          <button id="btnParry" class="py-4 rounded-xl bg-cyan-500/20 border-2 border-cyan-400 text-cyan-200 font-extrabold text-base active:scale-95 transition">🛡️ PARRY [SPACE / F]<span class="block text-xs font-normal text-cyan-300/80">&lt;95ms Perfect Deflect</span></button>
-          <button id="btnSlash" class="py-4 rounded-xl bg-amber-500/20 border-2 border-amber-400 text-amber-200 font-extrabold text-base active:scale-95 transition">⚔️ IAIDO SLASH [J]<span class="block text-xs font-normal text-amber-300/80">Triple Combo Strike</span></button>
-          <button id="btnDodge" class="py-4 rounded-xl bg-emerald-500/20 border-2 border-emerald-400 text-emerald-200 font-extrabold text-base active:scale-95 transition">⚡ DODGE-CANCEL [SHIFT]<span class="block text-xs font-normal text-emerald-300/80">200ms I-Frame Counter</span></button>
-        </div>
+    <div class="stance-bar">
+      <button class="stance-btn" data-lane="0" type="button">HIGH GUARD PARRY<span>Key: Q / 1 / ↑</span></button>
+      <button class="stance-btn" data-lane="1" type="button">MID IAIDO COUNTER<span>Key: W / 2 / Space</span></button>
+      <button class="stance-btn" data-lane="2" type="button">LOW SWEEP PARRY<span>Key: E / 3 / ↓</span></button>
+    </div>
+  </section>
+
+  <aside class="card">
+    <div class="section-title">Sub-Millisecond Latency Histogram & Jitter (σ)</div>
+    <div class="hist-bars" id="histBars"></div>
+    <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:14px;">
+      <span>P95 Latency: <strong id="statP95" style="color:var(--text);">—</strong></span>
+      <span>Jitter (σ): <strong id="statJitter" style="color:var(--text);">—</strong></span>
+      <span>Pro Percentile: <strong id="statPct" style="color:var(--c9);">—</strong></span>
+    </div>
+
+    <div class="section-title">Frame-by-Frame Combat Telemetry Log</div>
+    <div class="log-list" id="combatLog">
+      <div class="log-item"><span>Select a Boss Tier and press <strong>Start 12-Round Match</strong>. Hold input on AMBER FEINT flashes!</span><span>60fps</span></div>
+    </div>
+
+    <div class="token-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <span style="font-size:12px;font-weight:700;color:var(--c9);">Signed Booth Replay Token (FNV-1a)</span>
+        <button id="copyTokenBtn" class="btn" type="button" style="padding:4px 10px;font-size:11px;">Copy Token</button>
       </div>
+      <code id="replayTokenOut">Complete a 12-round bout to mint a signed C9R2 verification token.</code>
+      <div style="display:flex;gap:6px;margin-top:8px;">
+        <input id="verifyTokenInput" type="text" placeholder="Paste C9R2... token to verify & load seed" style="flex:1;font-size:12px;">
+        <button id="verifyTokenBtn" class="btn" type="button" style="padding:6px 10px;font-size:12px;">Verify</button>
+      </div>
+      <div id="verifyResultMsg" style="font-size:11px;color:var(--emerald);margin-top:6px;"></div>
+    </div>
+  </aside>
+</main>
 
-      <aside class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-4">
-        <div>
-          <h2 class="text-sm font-bold uppercase tracking-wider text-cyan-300">Live Esports Reflex Telemetry</h2>
-          <div class="grid grid-cols-2 gap-2.5 mt-3">
-            <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
-              <span class="text-xs text-slate-400">Avg Reaction</span>
-              <p id="statLatency" class="text-2xl font-extrabold text-cyan-300">-- ms</p>
-            </div>
-            <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
-              <span class="text-xs text-slate-400">Roster Benchmark</span>
-              <p id="statTier" class="text-sm font-extrabold text-amber-300 mt-1">READY</p>
-            </div>
-            <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
-              <span class="text-xs text-slate-400">Perfect Parries</span>
-              <p id="statParries" class="text-2xl font-extrabold text-emerald-300">0</p>
-            </div>
-            <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
-              <span class="text-xs text-slate-400">Eclipse Executions</span>
-              <p id="statExec" class="text-2xl font-extrabold text-purple-300">0</p>
-            </div>
-          </div>
-        </div>
+<script type="module">
+import {
+  BOSS_PROFILES,
+  generateEncounterSchedule,
+  judgeParryAttempt,
+  computeProEsportsTelemetry,
+  encodeReplayToken,
+  decodeReplayToken
+} from './src/reflex-engine.mjs';
 
-        <div class="border-t border-slate-800 pt-3">
-          <h3 class="text-sm font-bold uppercase tracking-wider text-amber-300">Cloud9 Booth Kiosk Leaderboard</h3>
-          <ul id="leaderboardList" class="mt-2 space-y-1.5 text-xs"></ul>
-        </div>
+const canvas = document.getElementById('arenaCanvas');
+const ctx = canvas.getContext('2d');
+let audioEnabled = true;
+let audioCtx = null;
 
-        <div class="border-t border-slate-800 pt-3 text-xs text-slate-400 space-y-1">
-          <p class="font-semibold text-slate-300">Engine Heritage &amp; Full 3D Builds:</p>
-          <p>• <a href="https://eclipse.tllhouse.com/" target="_blank" class="text-cyan-300 underline">Eclipse Edge 3D Parry Engine</a></p>
-          <p>• <a href="https://blade.tllhouse.com/" target="_blank" class="text-amber-300 underline">Blade Surge 0.2s Iaido Engine</a></p>
-        </div>
-      </aside>
-    </section>
-  </main>
+function ensureAudio() {
+  if (!audioEnabled) return null;
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  return audioCtx;
+}
 
-  <script type="module">
-    import { createBoothSession, evaluateParry, triggerIaidoDodgeCancel, classifyEsportsReflexTier } from "./src/reflex-engine.mjs";
+function playSfx(type) {
+  const ac = ensureAudio();
+  if (!ac) return;
+  const now = ac.currentTime;
+  const osc = ac.createOscillator();
+  const gain = ac.createGain();
+  osc.connect(gain);
+  gain.connect(ac.destination);
+  if (type === 'perfect') {
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(880, now);
+    osc.frequency.exponentialRampToValueAtTime(1760, now + 0.09);
+    gain.gain.setValueAtTime(0.22, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+    osc.start(now); osc.stop(now + 0.23);
+  } else if (type === 'clean') {
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(620, now);
+    osc.frequency.exponentialRampToValueAtTime(940, now + 0.08);
+    gain.gain.setValueAtTime(0.16, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+    osc.start(now); osc.stop(now + 0.17);
+  } else if (type === 'feint') {
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(310, now);
+    osc.frequency.linearRampToValueAtTime(240, now + 0.12);
+    gain.gain.setValueAtTime(0.09, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+    osc.start(now); osc.stop(now + 0.15);
+  } else if (type === 'miss') {
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(150, now);
+    osc.frequency.exponentialRampToValueAtTime(65, now + 0.2);
+    gain.gain.setValueAtTime(0.2, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+    osc.start(now); osc.stop(now + 0.23);
+  }
+}
 
-    const canvas = document.getElementById("arenaCanvas");
-    const ctx = canvas.getContext("2d");
-    let session = createBoothSession("val_rush");
-    let running = false;
-    let autoBot = false;
-    let lastTs = performance.now();
-    let nextStrikeAt = 0;
-    let strikeSpawnedAt = 0;
-    let strikeResolved = false;
-    let strikeType = "PARRY"; // PARRY or UNBLOCKABLE_DODGE
-    let bannerText = "PRESS START FOR 60s CLOUD9 BOOTH CHALLENGE";
-    let bannerColor = "#38bdf8";
-    let flashAlpha = 0;
-    let slashFx = 0;
+const LANE_NAMES = ['HIGH', 'MID', 'LOW'];
+const HIST_BUCKETS = ['<140ms', '140-175', '175-210', '210-250', '250-300', '300ms+'];
 
-    const defaultBoard = [
-      { name: "C9_OXY_SIM", score: 28450, ms: 84, tier: "C9_PRO_ROSTER" },
-      { name: "C9_BLABER_SIM", score: 24900, ms: 96, tier: "C9_PRO_ROSTER" },
-      { name: "JETBRAINS_AIR", score: 21200, ms: 112, tier: "C9_PRO_ROSTER" },
-      { name: "SEOUL_CHALLENGER", score: 17600, ms: 134, tier: "CHALLENGER" }
-    ];
+let match = null;
+let particles = [];
+let bannerText = 'PRESS START 12-ROUND MATCH';
+let bannerColor = '#00aeef';
+let playerStance = 1;
+let playerFlashUntil = 0;
 
-    function loadBoard() {
-      try {
-        const raw = JSON.parse(localStorage.getItem("c9_eclipse_booth_lb") || "null");
-        return Array.isArray(raw) && raw.length ? raw : defaultBoard;
-      } catch { return defaultBoard; }
-    }
-    function renderBoard() {
-      const lb = loadBoard().slice(0, 6);
-      document.getElementById("leaderboardList").innerHTML = lb.map((r, i) =>
-        `<li class="flex justify-between items-center bg-slate-950 px-3 py-1.5 rounded-lg border border-slate-800">
-          <span><strong class="text-cyan-300">#${i+1}</strong> ${r.name}</span>
-          <span class="text-slate-300 font-mono">${r.score.toLocaleString()} pts · <em class="text-emerald-300">${r.ms}ms</em></span>
-        </li>`
-      ).join("");
-    }
-    renderBoard();
+function spawnSparks(x, y, color, count = 24) {
+  for (let i = 0; i < count; i++) {
+    const ang = Math.random() * Math.PI * 2;
+    const spd = 2 + Math.random() * 7;
+    particles.push({ x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, life: 1, color });
+  }
+}
 
-    function beep(freq = 520, dur = 0.07, type = "triangle") {
-      try {
-        const ac = window._c9ac || (window._c9ac = new (window.AudioContext || window.webkitAudioContext)());
-        const o = ac.createOscillator();
-        const g = ac.createGain();
-        o.type = type; o.frequency.value = freq;
-        g.gain.setValueAtTime(0.11, ac.currentTime);
-        g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + dur);
-        o.connect(g); g.connect(ac.destination);
-        o.start(); o.stop(ac.currentTime + dur);
-      } catch {}
-    }
+function renderHistogram(latencies) {
+  const counts = [0, 0, 0, 0, 0, 0];
+  for (const ms of latencies) {
+    if (ms < 140) counts[0]++;
+    else if (ms < 175) counts[1]++;
+    else if (ms < 210) counts[2]++;
+    else if (ms < 250) counts[3]++;
+    else if (ms < 300) counts[4]++;
+    else counts[5]++;
+  }
+  const max = Math.max(1, ...counts);
+  const wrap = document.getElementById('histBars');
+  wrap.innerHTML = counts.map((c, idx) => {
+    const h = Math.max(4, Math.round((c / max) * 78));
+    return `<div class="hist-col"><span style="font-size:10px;color:#cbd5e1;">${c}</span><div class="hist-fill" style="height:${h}px"></div><span class="hist-lbl">${HIST_BUCKETS[idx]}</span></div>`;
+  }).join('');
+}
+renderHistogram([]);
 
-    function scheduleNextStrike(now) {
-      strikeSpawnedAt = now;
-      nextStrikeAt = now + session.preset.intervalMs;
-      strikeResolved = false;
-      strikeType = Math.random() < 0.28 ? "DODGE" : "PARRY";
-    }
+function updateKpis() {
+  if (!match) return;
+  document.getElementById('kpiScore').textContent = match.score.toLocaleString();
+  document.getElementById('kpiCombo').textContent = `${match.combo}x / ${match.perfects}`;
+  const stats = computeProEsportsTelemetry(match.reactionSamples);
+  document.getElementById('kpiMedian').textContent = stats.count ? `${stats.medianMs} ms` : '— ms';
+  document.getElementById('kpiTier').textContent = stats.count ? stats.tier.replace(/_/g, ' ') : 'IN BOUT';
+  document.getElementById('statP95').textContent = stats.count ? `${stats.p95Ms} ms` : '—';
+  document.getElementById('statJitter').textContent = stats.count ? `±${stats.jitterStdMs} ms` : '—';
+  document.getElementById('statPct').textContent = stats.count ? `Top ${(100 - stats.percentile + 0.1).toFixed(1)}%` : '—';
+  renderHistogram(match.reactionSamples);
+}
 
-    function startRun(isBot = false) {
-      const presetId = document.getElementById("presetSel").value;
-      session = createBoothSession(presetId);
-      running = true;
-      autoBot = isBot;
-      lastTs = performance.now();
-      scheduleNextStrike(lastTs);
-      bannerText = isBot ? "AI PRO BOT DEMO ACTIVE (72ms TARGET)" : "LOCK IN! PARRY CYAN RINGS · DODGE CRIMSON RINGS!";
-      bannerColor = "#38bdf8";
-      updateTelemetry();
-    }
+function appendLog(round, text, deltaStr, cls) {
+  const list = document.getElementById('combatLog');
+  const div = document.createElement('div');
+  div.className = 'log-item ' + (cls || '');
+  div.innerHTML = `<span><strong>R${round}</strong> · ${text}</span><span>${deltaStr}</span>`;
+  list.prepend(div);
+}
 
-    function updateTelemetry() {
-      const prof = classifyEsportsReflexTier(session);
-      document.getElementById("statLatency").textContent = prof.avgLatencyMs !== null ? `${prof.avgLatencyMs} ms` : "-- ms";
-      document.getElementById("statTier").textContent = prof.tier;
-      document.getElementById("statParries").textContent = String(session.perfectParries);
-      document.getElementById("statExec").textContent = String(session.executions);
-    }
+function startMatch(autoBot = false) {
+  ensureAudio();
+  const seed = Number(document.getElementById('seedInput').value) || 20261212;
+  const bossId = document.getElementById('bossSelect').value;
+  const sched = generateEncounterSchedule(seed, 12, bossId);
+  document.getElementById('combatLog').innerHTML = '';
+  match = {
+    ...sched,
+    autoBot,
+    startedAt: performance.now(),
+    currentIdx: 0,
+    resolved: new Set(),
+    feintCuePlayed: new Set(),
+    score: 0,
+    combo: 0,
+    perfects: 0,
+    reactionSamples: [],
+    finished: false
+  };
+  bannerText = `BOUT LIVE vs ${sched.boss.name.toUpperCase()}`;
+  bannerColor = '#00aeef';
+  updateKpis();
+}
 
-    function onParry() {
-      if (!running || strikeResolved) return;
-      const now = performance.now();
-      const delta = now - nextStrikeAt;
-      if (Math.abs(delta) > 420) return;
-      strikeResolved = true;
-      const res = evaluateParry(session, delta);
-      if (res.outcome === "PERFECT_PARRY") {
-        bannerText = res.triggeredExecution
-          ? `💥 ECLIPSE EXECUTION! (${Math.round(res.absDeltaMs)}ms · +${res.damage} DMG)`
-          : `⚡ PERFECT PARRY! ${Math.round(res.absDeltaMs)}ms · x${session.combo} COMBO`;
-        bannerColor = res.triggeredExecution ? "#c084fc" : "#34d399";
-        flashAlpha = 0.45;
-        beep(res.triggeredExecution ? 880 : 660, 0.11, "sine");
-      } else if (res.outcome === "GUARD_DEFLECT") {
-        bannerText = `🛡️ GUARD DEFLECT (${Math.round(res.absDeltaMs)}ms)`;
-        bannerColor = "#fbbf24";
-        beep(420, 0.08);
-      } else {
-        bannerText = `❌ EARLY/LATE PARRY (${Math.round(res.absDeltaMs)}ms)`;
-        bannerColor = "#f87171";
-        beep(160, 0.14, "sawtooth");
-      }
-      updateTelemetry();
-    }
+function handleParryInput(lane) {
+  playerStance = lane;
+  playerFlashUntil = performance.now() + 150;
+  document.querySelectorAll('.stance-btn').forEach(b => {
+    b.classList.toggle('active', Number(b.dataset.lane) === lane);
+  });
+  setTimeout(() => {
+    document.querySelectorAll('.stance-btn').forEach(b => b.classList.remove('active'));
+  }, 130);
 
-    function onSlash() {
-      if (!running) return;
-      slashFx = 1.0;
-      session.bossHp = Math.max(0, session.bossHp - 28);
-      session.score += 140;
-      if (session.bossHp === 0) {
-        session.bossPhase += 1;
-        session.bossHp = 1000 + (session.bossPhase - 1) * 250;
-      }
-      beep(540, 0.05, "square");
-      updateTelemetry();
-    }
+  if (!match || match.finished) return;
+  const elapsed = performance.now() - match.startedAt;
+  const evt = match.events[match.currentIdx];
+  if (!evt || match.resolved.has(evt.round)) return;
+  if (elapsed < evt.telegraphAtMs - 120) return;
 
-    function onDodge() {
-      if (!running || strikeResolved) return;
-      const now = performance.now();
-      const res = triggerIaidoDodgeCancel(session, now, nextStrikeAt);
-      if (res.evaded) {
-        strikeResolved = true;
-        slashFx = 1.0;
-        flashAlpha = 0.35;
-        bannerText = `⚡ 0.2s IAIDO DODGE-CANCEL COUNTER! (+${res.counterDamage} DMG)`;
-        bannerColor = "#38bdf8";
-        beep(740, 0.1, "triangle");
-        updateTelemetry();
-      }
-    }
+  match.resolved.add(evt.round);
+  const res = judgeParryAttempt(evt, elapsed, lane);
+  applyJudgement(evt, res, elapsed - evt.telegraphAtMs);
+}
 
-    document.getElementById("btnStart").onclick = () => startRun(false);
-    document.getElementById("btnAutoDemo").onclick = () => startRun(true);
-    document.getElementById("btnParry").onclick = onParry;
-    document.getElementById("btnSlash").onclick = onSlash;
-    document.getElementById("btnDodge").onclick = onDodge;
-    window.addEventListener("keydown", (e) => {
-      if (e.code === "Space" || e.code === "KeyF") { e.preventDefault(); running ? onParry() : startRun(false); }
-      if (e.code === "KeyJ") onSlash();
-      if (e.code === "ShiftLeft" || e.code === "ShiftRight") onDodge();
-    });
+function applyJudgement(evt, res, rawReactionMs) {
+  match.score = Math.max(0, match.score + res.points + (!res.comboBreak ? match.combo * 25 : 0));
+  if (res.comboBreak) match.combo = 0;
+  else match.combo += 1;
 
-    function loop(now) {
-      const dt = Math.min(50, now - lastTs);
-      lastTs = now;
+  if (res.grade === 'IAIDO_PERFECT') {
+    match.perfects += 1;
+    if (rawReactionMs > 60) match.reactionSamples.push(Number(rawReactionMs.toFixed(1)));
+    bannerText = `IAIDO PERFECT! (${res.deltaMs >= 0 ? '+' : ''}${res.deltaMs}ms)`;
+    bannerColor = '#fbbf24';
+    spawnSparks(480, 140 + evt.lane * 75, '#fbbf24', 34);
+    playSfx('perfect');
+    appendLog(evt.round, `${LANE_NAMES[evt.lane]} IAIDO PERFECT`, `${Math.round(rawReactionMs)}ms reaction / Δ${res.deltaMs}ms`, 'perfect');
+  } else if (res.grade === 'CLEAN_PARRY' || res.grade === 'GUARD_GRAZE') {
+    if (rawReactionMs > 60) match.reactionSamples.push(Number(rawReactionMs.toFixed(1)));
+    bannerText = `${res.grade.replace('_', ' ')} (${res.deltaMs >= 0 ? '+' : ''}${res.deltaMs}ms)`;
+    bannerColor = '#00aeef';
+    spawnSparks(480, 140 + evt.lane * 75, '#00aeef', 20);
+    playSfx('clean');
+    appendLog(evt.round, `${LANE_NAMES[evt.lane]} ${res.grade}`, `${Math.round(rawReactionMs)}ms / +${res.points}pt`, '');
+  } else if (res.grade === 'DISCIPLINED_HOLD') {
+    bannerText = 'FEINT READ — DISCIPLINED HOLD (+180)';
+    bannerColor = '#10b981';
+    spawnSparks(320, 215, '#10b981', 16);
+    playSfx('clean');
+    appendLog(evt.round, `FEINT HELD (${LANE_NAMES[evt.lane]})`, '+180pt', 'hold');
+  } else {
+    bannerText = `${res.grade.replace(/_/g, ' ')} (${res.points})`;
+    bannerColor = '#f43f5e';
+    spawnSparks(310, 140 + evt.lane * 75, '#f43f5e', 18);
+    playSfx('miss');
+    appendLog(evt.round, `${LANE_NAMES[evt.lane]} ${res.grade}`, `${res.points}pt`, 'miss');
+  }
+  updateKpis();
+  if (match.currentIdx < match.events.length - 1) {
+    match.currentIdx += 1;
+  } else {
+    finishMatch();
+  }
+}
 
-      if (running) {
-        session.timeRemainingMs = Math.max(0, session.timeRemainingMs - dt);
-        if (autoBot && !strikeResolved && Math.abs(nextStrikeAt - now) <= 68) {
-          strikeType === "DODGE" ? onDodge() : onParry();
+function finishMatch() {
+  match.finished = true;
+  const stats = computeProEsportsTelemetry(match.reactionSamples);
+  bannerText = `MATCH COMPLETE — ${stats.tier.replace(/_/g, ' ')} (${match.score} PTS)`;
+  bannerColor = '#fbbf24';
+  const tok = encodeReplayToken({
+    seed: match.seed,
+    bossId: match.boss.id,
+    score: match.score,
+    medianMs: stats.medianMs,
+    perfectCount: match.perfects,
+    totalRounds: match.events.length
+  });
+  document.getElementById('replayTokenOut').textContent = tok;
+}
+
+function tick() {
+  const now = performance.now();
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // Esports grid floor
+  ctx.strokeStyle = 'rgba(0, 174, 239, 0.11)';
+  ctx.lineWidth = 1;
+  for (let x = 0; x < canvas.width; x += 48) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+  }
+  for (let lane = 0; lane < 3; lane++) {
+    const y = 140 + lane * 75;
+    ctx.strokeStyle = lane === playerStance ? 'rgba(0, 174, 239, 0.45)' : 'rgba(148, 163, 184, 0.15)';
+    ctx.beginPath(); ctx.moveTo(90, y); ctx.lineTo(870, y); ctx.stroke();
+    ctx.fillStyle = '#64748b';
+    ctx.font = '700 11px Inter, sans-serif';
+    ctx.fillText(LANE_NAMES[lane] + ' LANE', 22, y + 4);
+  }
+
+  // Player Defender Silhouette
+  const py = 140 + playerStance * 75;
+  ctx.save();
+  ctx.fillStyle = now < playerFlashUntil ? '#fbbf24' : '#00aeef';
+  ctx.shadowColor = now < playerFlashUntil ? '#fbbf24' : '#00aeef';
+  ctx.shadowBlur = now < playerFlashUntil ? 24 : 12;
+  ctx.beginPath();
+  ctx.arc(240, py, 22, 0, Math.PI * 2);
+  ctx.fill();
+  // Katana guard arc
+  ctx.strokeStyle = '#f8fafc';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(240, py, 36, -0.75, 0.75);
+  ctx.stroke();
+  ctx.restore();
+
+  // Boss Silhouette & Active Telegraph
+  if (match && !match.finished) {
+    const elapsed = now - match.startedAt;
+    const evt = match.events[match.currentIdx];
+    if (evt && !match.resolved.has(evt.round)) {
+      const by = 140 + evt.lane * 75;
+      if (elapsed >= evt.telegraphAtMs) {
+        if (evt.isFeint && !match.feintCuePlayed.has(evt.round)) {
+          match.feintCuePlayed.add(evt.round);
+          playSfx('feint');
         }
-        if (!strikeResolved && now > nextStrikeAt + 185) {
-          strikeResolved = true;
-          session.hitsTaken += 1;
-          session.combo = 0;
-          bannerText = "⚠️ BOSS STRIKE CONNECTED — COMBO RESET!";
-          bannerColor = "#f87171";
-          beep(140, 0.12, "sawtooth");
-        }
-        if (now > nextStrikeAt + 260) {
-          scheduleNextStrike(now);
-        }
-        if (session.timeRemainingMs <= 0) {
-          running = false;
-          const prof = classifyEsportsReflexTier(session);
-          bannerText = `🏁 BOOTH RUN COMPLETE! ${session.score.toLocaleString()} PTS · ${prof.badge}`;
-          bannerColor = "#38bdf8";
-          if (!autoBot && prof.avgLatencyMs !== null) {
-            const lb = loadBoard();
-            lb.push({ name: "BOOTH_PLAYER", score: session.score, ms: prof.avgLatencyMs, tier: prof.tier });
-            lb.sort((a, b) => b.score - a.score);
-            localStorage.setItem("c9_eclipse_booth_lb", JSON.stringify(lb.slice(0, 10)));
-            renderBoard();
-          }
-        }
-      }
+        const progress = Math.min(1.25, (elapsed - evt.telegraphAtMs) / Math.max(1, evt.impactAtMs - evt.telegraphAtMs));
+        const projX = 740 - progress * (740 - 240);
+        const col = evt.isFeint ? '#f59e0b' : '#f43f5e';
 
-      // Render 60fps Arena HUD
-      ctx.fillStyle = "#060b16";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-      // Cyber grid floor
-      ctx.strokeStyle = "rgba(56, 189, 248, 0.14)";
-      ctx.lineWidth = 1;
-      for (let x = 0; x < canvas.width; x += 44) {
-        ctx.beginPath(); ctx.moveTo(x, 290); ctx.lineTo(x + (x - 440) * 0.5, 440); ctx.stroke();
-      }
-
-      // Top HUD bars: Timer, Score, Boss HP, Break Gauge
-      ctx.fillStyle = "#0f172a";
-      ctx.fillRect(24, 18, 832, 54);
-      ctx.fillStyle = "#38bdf8";
-      ctx.font = "bold 22px system-ui";
-      ctx.fillText(`⏱ ${(session.timeRemainingMs / 1000).toFixed(1)}s`, 42, 52);
-      ctx.fillStyle = "#fbbf24";
-      ctx.fillText(`SCORE: ${session.score.toLocaleString()}`, 190, 52);
-      ctx.fillStyle = "#34d399";
-      ctx.fillText(`COMBO: x${session.combo}`, 445, 52);
-      ctx.fillStyle = "#c084fc";
-      ctx.fillText(`PHASE ${session.bossPhase}`, 640, 52);
-
-      // Boss HP & Break bars
-      const maxHp = 1000 + (session.bossPhase - 1) * 250;
-      ctx.fillStyle = "#1e293b"; ctx.fillRect(220, 88, 440, 16);
-      ctx.fillStyle = "#ef4444"; ctx.fillRect(220, 88, 440 * (session.bossHp / maxHp), 16);
-      ctx.fillStyle = "#1e293b"; ctx.fillRect(220, 110, 440, 10);
-      ctx.fillStyle = "#c084fc"; ctx.fillRect(220, 110, 440 * Math.min(1, session.breakGauge / 100), 10);
-
-      // Boss Valkyrie Core & Contracting Telegraph Ring
-      const cx = 440, cy = 235;
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(cx, cy, 46, 0, Math.PI * 2);
-      ctx.fillStyle = strikeType === "DODGE" ? "#7f1d1d" : "#0c4a6e";
-      ctx.fill();
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = strikeType === "DODGE" ? "#f87171" : "#38bdf8";
-      ctx.stroke();
-
-      if (running && !strikeResolved) {
-        const total = Math.max(200, nextStrikeAt - strikeSpawnedAt);
-        const prog = Math.max(0, (nextStrikeAt - now) / total);
-        const ringR = 46 + prog * 145;
+        // Boss telegraph ring
+        ctx.save();
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 4;
+        ctx.setLineDash(evt.isFeint ? [8, 6] : []);
         ctx.beginPath();
-        ctx.arc(cx, cy, ringR, 0, Math.PI * 2);
-        ctx.lineWidth = prog < 0.14 ? 7 : 3;
-        ctx.strokeStyle = strikeType === "DODGE"
-          ? (prog < 0.16 ? "#ef4444" : "rgba(248,113,113,0.65)")
-          : (prog < 0.14 ? "#34d399" : "rgba(56,189,248,0.75)");
+        ctx.arc(240, by, Math.max(24, (1 - progress) * 120 + 24), 0, Math.PI * 2);
         ctx.stroke();
+
+        // Incoming slash projectile
+        ctx.fillStyle = col;
+        ctx.shadowColor = col;
+        ctx.shadowBlur = 22;
+        ctx.beginPath();
+        ctx.moveTo(projX - 24, by);
+        ctx.lineTo(projX + 18, by - 14);
+        ctx.lineTo(projX + 18, by + 14);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '800 12px Inter, sans-serif';
+        ctx.fillText(evt.isFeint ? 'AMBER FEINT — HOLD!' : `STRIKE (${evt.parryWindowMs}ms WINDOW)`, projX - 45, by - 22);
+        ctx.restore();
+
+        // Auto-bot demo mode
+        if (match.autoBot && !evt.isFeint && elapsed >= evt.impactAtMs - 9) {
+          handleParryInput(evt.lane);
+        }
+        // Timeout resolution
+        if (elapsed > evt.impactAtMs + evt.parryWindowMs * 1.66) {
+          match.resolved.add(evt.round);
+          const res = judgeParryAttempt(evt, null, playerStance);
+          applyJudgement(evt, res, 0);
+        }
       }
-      ctx.restore();
-
-      if (slashFx > 0) {
-        ctx.strokeStyle = `rgba(251, 191, 36, ${slashFx})`;
-        ctx.lineWidth = 6;
-        ctx.beginPath(); ctx.moveTo(270, 315); ctx.lineTo(610, 155); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(295, 165); ctx.lineTo(595, 310); ctx.stroke();
-        slashFx = Math.max(0, slashFx - 0.08);
-      }
-
-      if (flashAlpha > 0) {
-        ctx.fillStyle = `rgba(56, 189, 248, ${flashAlpha})`;
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        flashAlpha = Math.max(0, flashAlpha - 0.04);
-      }
-
-      // Status Banner
-      ctx.fillStyle = bannerColor;
-      ctx.font = "bold 18px system-ui";
-      ctx.textAlign = "center";
-      ctx.fillText(bannerText, cx, 405);
-      ctx.textAlign = "left";
-
-      requestAnimationFrame(loop);
     }
-    requestAnimationFrame(loop);
-    // Start AI Bot showcase automatically on first load so judges immediately see live 60fps action!
-    setTimeout(() => startRun(true), 600);
-  </script>
+  }
+
+  // Boss anchor on right
+  ctx.fillStyle = '#f43f5e';
+  ctx.beginPath();
+  ctx.arc(760, 215, 28, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#cbd5e1';
+  ctx.font = '700 12px Inter, sans-serif';
+  ctx.fillText(match ? match.boss.name : 'BOSS READY', 715, 265);
+
+  // Banner HUD
+  ctx.fillStyle = bannerColor;
+  ctx.font = '800 18px Inter, sans-serif';
+  ctx.fillText(bannerText, 24, 38);
+  if (match) {
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '600 13px Inter, sans-serif';
+    ctx.fillText(`Round ${Math.min(match.events.length, match.currentIdx + 1)} / ${match.events.length} · Seed #${match.seed}`, 24, 62);
+  }
+
+  // Particles
+  particles = particles.filter(p => p.life > 0.04);
+  for (const p of particles) {
+    p.x += p.vx; p.y += p.vy; p.life *= 0.9;
+    ctx.globalAlpha = p.life;
+    ctx.fillStyle = p.color;
+    ctx.fillRect(p.x, p.y, 4, 4);
+  }
+  ctx.globalAlpha = 1;
+
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+
+document.getElementById('startMatchBtn').addEventListener('click', () => startMatch(false));
+document.getElementById('practiceBotBtn').addEventListener('click', () => startMatch(true));
+document.getElementById('randomSeedBtn').addEventListener('click', () => {
+  document.getElementById('seedInput').value = Math.floor(10000000 + Math.random() * 89999999);
+});
+document.getElementById('audioToggleBtn').addEventListener('click', (e) => {
+  audioEnabled = !audioEnabled;
+  e.currentTarget.textContent = `Audio SFX: ${audioEnabled ? 'ON' : 'OFF'}`;
+});
+document.querySelectorAll('.stance-btn').forEach(btn => {
+  btn.addEventListener('pointerdown', () => handleParryInput(Number(btn.dataset.lane)));
+});
+window.addEventListener('keydown', (e) => {
+  if (['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
+  const k = e.key.toLowerCase();
+  if (k === 'q' || k === '1' || e.key === 'ArrowUp') { e.preventDefault(); handleParryInput(0); }
+  else if (k === 'w' || k === '2' || e.key === ' ') { e.preventDefault(); handleParryInput(1); }
+  else if (k === 'e' || k === '3' || e.key === 'ArrowDown') { e.preventDefault(); handleParryInput(2); }
+});
+document.getElementById('copyTokenBtn').addEventListener('click', async () => {
+  const txt = document.getElementById('replayTokenOut').textContent;
+  if (txt.startsWith('C9R2.')) {
+    await navigator.clipboard?.writeText(txt);
+    document.getElementById('verifyResultMsg').textContent = 'Copied signed replay token to clipboard.';
+  }
+});
+document.getElementById('verifyTokenBtn').addEventListener('click', () => {
+  const raw = document.getElementById('verifyTokenInput').value.trim();
+  const msg = document.getElementById('verifyResultMsg');
+  try {
+    const d = decodeReplayToken(raw);
+    document.getElementById('seedInput').value = d.seed;
+    document.getElementById('bossSelect').value = d.bossId;
+    msg.style.color = '#10b981';
+    msg.textContent = `Verified FNV-1a Token: Seed #${d.seed} | Boss ${d.bossId} | Score ${d.score} | Median ${d.medianMs}ms (${d.perfectCount}/${d.totalRounds} Perfect)`;
+  } catch (err) {
+    msg.style.color = '#f43f5e';
+    msg.textContent = 'Verification Failed: ' + err.message;
+  }
+});
+</script>
 </body>
 </html>

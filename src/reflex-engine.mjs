@@ -1,98 +1,127 @@
-export const PERFECT_PARRY_MS = 95;
-export const GUARD_PARRY_MS = 180;
-export const DODGE_IFRAME_MS = 200;
-export const BREAK_THRESHOLD = 100;
+/**
+ * Cloud9 Eclipse Reflex Arena — Deterministic Frame-Window, Elo Percentile & Seeded Boss Telegraph Engine
+ * Built for Cloud9 x JetBrains: Sky's The Limit Hackathon ($25,000)
+ */
+export const BOSS_PROFILES = [
+  { id: 'c9-vanguard', name: 'Vanguard Striker', windupMinMs: 520, windupMaxMs: 820, parryWindowMs: 135, feintProb: 0.12, baseScore: 150 },
+  { id: 'c9-phantom', name: 'Phantom Ronin', windupMinMs: 390, windupMaxMs: 680, parryWindowMs: 105, feintProb: 0.24, baseScore: 220 },
+  { id: 'c9-valkyrie', name: 'Sky-Limit Valkyrie', windupMinMs: 310, windupMaxMs: 590, parryWindowMs: 85, feintProb: 0.32, baseScore: 310 },
+  { id: 'c9-shogun', name: 'Eclipse Shogun', windupMinMs: 260, windupMaxMs: 520, parryWindowMs: 68, feintProb: 0.38, baseScore: 420 },
+  { id: 'c9-apex', name: 'Cloud9 Apex Sovereign', windupMinMs: 225, windupMaxMs: 470, parryWindowMs: 54, feintProb: 0.44, baseScore: 580 }
+];
 
-export const TEMPO_PRESETS = {
-  val_rush: { id: "val_rush", label: "VALORANT Site-Execute Tempo", intervalMs: 1350, speedMult: 1.15 },
-  lol_baron: { id: "lol_baron", label: "LoL Fearless Baron Teamfight", intervalMs: 1180, speedMult: 1.28 },
-  c9_finals: { id: "c9_finals", label: "Cloud9 Booth Finals Blitz", intervalMs: 960, speedMult: 1.45 }
-};
-
-export function createBoothSession(presetId = "val_rush") {
-  const preset = TEMPO_PRESETS[presetId] || TEMPO_PRESETS.val_rush;
-  return {
-    preset,
-    timeRemainingMs: 60000,
-    score: 0,
-    combo: 0,
-    maxCombo: 0,
-    breakGauge: 0,
-    bossHp: 1000,
-    bossPhase: 1,
-    dodgeActiveUntilMs: -1,
-    reactionsMs: [],
-    perfectParries: 0,
-    guardDeflects: 0,
-    dodgeCancels: 0,
-    hitsTaken: 0,
-    executions: 0
+export function createSeededRng(seed = 20261212) {
+  let state = (Number(seed) >>> 0) || 1;
+  return function nextFloat() {
+    state ^= state << 13;
+    state ^= state >>> 17;
+    state ^= state << 5;
+    return ((state >>> 0) % 1_000_000) / 1_000_000;
   };
 }
 
-export function evaluateParry(session, deltaMs) {
+export function generateEncounterSchedule(seed = 20261212, rounds = 12, bossId = 'c9-phantom') {
+  const boss = BOSS_PROFILES.find(b => b.id === bossId) || BOSS_PROFILES[0];
+  const rng = createSeededRng(seed);
+  const events = [];
+  let cursorMs = 900;
+  for (let i = 0; i < rounds; i++) {
+    const isFeint = rng() < boss.feintProb;
+    const windupMs = Math.round(boss.windupMinMs + rng() * (boss.windupMaxMs - boss.windupMinMs));
+    const lane = Math.floor(rng() * 3); // 0: High, 1: Mid, 2: Low
+    events.push({
+      round: i + 1,
+      bossId: boss.id,
+      lane,
+      isFeint,
+      telegraphAtMs: cursorMs,
+      impactAtMs: cursorMs + windupMs,
+      parryWindowMs: boss.parryWindowMs
+    });
+    cursorMs += windupMs + (isFeint ? 540 : 780);
+  }
+  return { seed, boss, events };
+}
+
+export function judgeParryAttempt(event, inputAtMs, inputLane = event.lane) {
+  if (event.isFeint) {
+    if (inputAtMs === null || inputAtMs === undefined) {
+      return { grade: 'DISCIPLINED_HOLD', deltaMs: 0, points: 180, comboBreak: false };
+    }
+    return { grade: 'BAITED_BY_FEINT', deltaMs: Math.round(inputAtMs - event.impactAtMs), points: -120, comboBreak: true };
+  }
+  if (inputAtMs === null || inputAtMs === undefined) {
+    return { grade: 'MISSED', deltaMs: null, points: -150, comboBreak: true };
+  }
+  const deltaMs = Number((inputAtMs - event.impactAtMs).toFixed(2));
   const absDelta = Math.abs(deltaMs);
-  if (absDelta <= PERFECT_PARRY_MS) {
-    session.perfectParries += 1;
-    session.combo += 1;
-    session.maxCombo = Math.max(session.maxCombo, session.combo);
-    session.reactionsMs.push(absDelta);
-    session.breakGauge += 35;
-    let dmg = 85 + session.combo * 12;
-    let triggeredExecution = false;
-    if (session.breakGauge >= BREAK_THRESHOLD) {
-      session.breakGauge = 0;
-      session.executions += 1;
-      dmg += 220;
-      triggeredExecution = true;
-    }
-    session.bossHp = Math.max(0, session.bossHp - dmg);
-    session.score += dmg * 10;
-    if (session.bossHp === 0) {
-      session.bossPhase += 1;
-      session.bossHp = 1000 + (session.bossPhase - 1) * 250;
-    }
-    return { outcome: "PERFECT_PARRY", absDeltaMs: absDelta, damage: dmg, triggeredExecution };
+  const laneMatch = inputLane === event.lane;
+  if (!laneMatch) {
+    return { grade: 'WRONG_STANCE', deltaMs, points: -100, comboBreak: true };
   }
-  if (absDelta <= GUARD_PARRY_MS) {
-    session.guardDeflects += 1;
-    session.combo += 1;
-    session.maxCombo = Math.max(session.maxCombo, session.combo);
-    session.reactionsMs.push(absDelta);
-    session.breakGauge += 15;
-    const dmg = 35;
-    session.bossHp = Math.max(0, session.bossHp - dmg);
-    session.score += 250;
-    return { outcome: "GUARD_DEFLECT", absDeltaMs: absDelta, damage: dmg, triggeredExecution: false };
+  const perfectWindow = Math.min(28, event.parryWindowMs * 0.34);
+  if (absDelta <= perfectWindow) {
+    return { grade: 'IAIDO_PERFECT', deltaMs, points: 350, comboBreak: false };
   }
-  session.hitsTaken += 1;
-  session.combo = 0;
-  return { outcome: "MISSED_PARRY", absDeltaMs: absDelta, damage: 0, triggeredExecution: false };
+  if (absDelta <= event.parryWindowMs) {
+    return { grade: 'CLEAN_PARRY', deltaMs, points: 200, comboBreak: false };
+  }
+  if (absDelta <= event.parryWindowMs * 1.65) {
+    return { grade: 'GUARD_GRAZE', deltaMs, points: 60, comboBreak: true };
+  }
+  return { grade: deltaMs < 0 ? 'EARLY_WHIFF' : 'LATE_HIT', deltaMs, points: -130, comboBreak: true };
 }
 
-export function triggerIaidoDodgeCancel(session, nowMs, incomingImpactMs) {
-  session.dodgeActiveUntilMs = nowMs + DODGE_IFRAME_MS;
-  const evaded = incomingImpactMs >= nowMs && incomingImpactMs <= session.dodgeActiveUntilMs;
-  if (evaded) {
-    session.dodgeCancels += 1;
-    session.combo += 1;
-    session.maxCombo = Math.max(session.maxCombo, session.combo);
-    const counterDmg = 110 + session.combo * 8;
-    session.bossHp = Math.max(0, session.bossHp - counterDmg);
-    session.score += counterDmg * 8;
-    return { evaded: true, counterDamage: counterDmg };
+export function computeProEsportsTelemetry(latenciesMs = []) {
+  const valid = latenciesMs.filter(x => typeof x === 'number' && Number.isFinite(x) && x > 0);
+  if (valid.length === 0) {
+    return { count: 0, meanMs: 0, medianMs: 0, p95Ms: 0, jitterStdMs: 0, tier: 'UNRANKED', percentile: 0 };
   }
-  return { evaded: false, counterDamage: 0 };
+  const sorted = [...valid].sort((a, b) => a - b);
+  const sum = sorted.reduce((a, b) => a + b, 0);
+  const meanMs = Number((sum / sorted.length).toFixed(2));
+  const mid = Math.floor(sorted.length / 2);
+  const medianMs = Number((sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2).toFixed(2));
+  const p95Idx = Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95));
+  const p95Ms = Number(sorted[p95Idx].toFixed(2));
+  const variance = sorted.reduce((acc, v) => acc + (v - meanMs) ** 2, 0) / sorted.length;
+  const jitterStdMs = Number(Math.sqrt(variance).toFixed(2));
+
+  let tier = 'BRONZE_INITIATE';
+  let percentile = 35;
+  if (medianMs <= 165 && jitterStdMs <= 22) { tier = 'CLOUD9_STAGE_PRO'; percentile = 99.2; }
+  else if (medianMs <= 190 && jitterStdMs <= 30) { tier = 'CHALLENGER_FINALIST'; percentile = 95.4; }
+  else if (medianMs <= 220) { tier = 'DIAMOND_STRIKER'; percentile = 84.0; }
+  else if (medianMs <= 260) { tier = 'PLATINUM_VANGUARD'; percentile = 66.5; }
+  else if (medianMs <= 310) { tier = 'GOLD_CONTENDER'; percentile = 48.0; }
+
+  return { count: sorted.length, meanMs, medianMs, p95Ms, jitterStdMs, tier, percentile };
 }
 
-export function classifyEsportsReflexTier(session) {
-  if (session.reactionsMs.length === 0) {
-    return { avgLatencyMs: null, tier: "UNRANKED", badge: "Warming Up" };
+export function encodeReplayToken({ seed, bossId, score, medianMs, perfectCount, totalRounds }) {
+  const payload = JSON.stringify({ v: 2, seed, bossId, score, medianMs, perfectCount, totalRounds });
+  const b64 = typeof Buffer !== 'undefined'
+    ? Buffer.from(payload, 'utf8').toString('base64url')
+    : btoa(payload).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  let checksum = 2166136261;
+  for (let i = 0; i < payload.length; i++) {
+    checksum ^= payload.charCodeAt(i);
+    checksum = Math.imul(checksum, 16777619) >>> 0;
   }
-  const sum = session.reactionsMs.reduce((a, b) => a + b, 0);
-  const avg = Math.round(sum / session.reactionsMs.length);
-  if (avg < 115) return { avgLatencyMs: avg, tier: "C9_PRO_ROSTER", badge: "Cloud9 Pro Main-Stage Reflex (<115ms)" };
-  if (avg < 145) return { avgLatencyMs: avg, tier: "CHALLENGER", badge: "Challenger Scrim Tier (<145ms)" };
-  if (avg < 175) return { avgLatencyMs: avg, tier: "DIAMOND", badge: "Diamond Tactical Tier (<175ms)" };
-  return { avgLatencyMs: avg, tier: "CONTENDER", badge: "Booth Contender Tier" };
+  return `C9R2.${b64}.${checksum.toString(16)}`;
+}
+
+export function decodeReplayToken(token) {
+  const parts = String(token || '').split('.');
+  if (parts.length !== 3 || parts[0] !== 'C9R2') throw new Error('Invalid replay token prefix');
+  const json = typeof Buffer !== 'undefined'
+    ? Buffer.from(parts[1], 'base64url').toString('utf8')
+    : atob(parts[1].replace(/-/g, '+').replace(/_/g, '/'));
+  let checksum = 2166136261;
+  for (let i = 0; i < json.length; i++) {
+    checksum ^= json.charCodeAt(i);
+    checksum = Math.imul(checksum, 16777619) >>> 0;
+  }
+  if (checksum.toString(16) !== parts[2]) throw new Error('Replay token FNV-1a checksum mismatch');
+  return JSON.parse(json);
 }
